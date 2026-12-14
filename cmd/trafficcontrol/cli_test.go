@@ -37,7 +37,7 @@ func TestCLIHelpAndErrors(t *testing.T) {
 		{name: "root help", args: []string{"--help"}, stdout: []string{"Usage: trafficcontrol <command>", "run", "listen", "help", "--version"}},
 		{name: "short root help", args: []string{"-h"}, stdout: []string{"Usage: trafficcontrol <command>"}},
 		{name: "help command", args: []string{"help"}, stdout: []string{"Usage: trafficcontrol <command>"}},
-		{name: "run help", args: []string{"run", "--help"}, stdout: []string{"Usage: trafficcontrol run [--verbose] <scenario.yaml>", "before the scenario path", "-verbose", "Examples:"}},
+		{name: "run help", args: []string{"run", "--help"}, stdout: []string{"Usage: trafficcontrol run [--verbose | --tui] <scenario.yaml>", "before the scenario path", "-verbose", "-tui", "Examples:"}},
 		{name: "short run help", args: []string{"run", "-h"}, stdout: []string{"Usage: trafficcontrol run"}},
 		{name: "help run", args: []string{"help", "run"}, stdout: []string{"Usage: trafficcontrol run"}},
 		{name: "listen help", args: []string{"listen", "--help"}, stdout: []string{"Usage: trafficcontrol listen", "-protocol", "-address", "Examples:", "tcp", "udp"}},
@@ -58,6 +58,8 @@ func TestCLIHelpAndErrors(t *testing.T) {
 		{name: "unsupported protocol", args: []string{"listen", "--protocol", "sctp"}, exit: 1, stderr: []string{"unsupported receiver protocol"}},
 		{name: "unexpected listen argument", args: []string{"listen", "extra"}, exit: 1, stderr: []string{"usage: trafficcontrol listen", "trafficcontrol listen --help"}},
 		{name: "missing scenario file", args: []string{"run", "missing.yaml"}, exit: 1, stderr: []string{"error reading scenario config file"}},
+		{name: "tui conflicts with verbose", args: []string{"run", "--tui", "--verbose", "missing.yaml"}, exit: 1, stderr: []string{"--tui and --verbose cannot be combined"}},
+		{name: "tui rejects redirected input", args: []string{"run", "--tui", "../../examples/scenarios/basic/udp.yaml"}, exit: 1, stderr: []string{"--tui requires an interactive terminal"}},
 	}
 
 	for _, tt := range tests {

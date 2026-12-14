@@ -1,0 +1,71 @@
+# Start UDP on 127.0.0.1:5000 and TCP on 127.0.0.1:6000 before running.
+name: staging-soak
+
+streams:
+  - name: telemetry
+    protocol: udp
+    target: 127.0.0.1:5000
+    rate: 10000
+    payload: telemetry
+    seed: 42
+  - name: backend
+    protocol: tcp
+    target: 127.0.0.1:6000
+    rate: 5000
+    payload: backend
+    seed: 43
+  - name: canary
+    protocol: udp
+    target: 127.0.0.1:5000
+    rate: 1000
+    payload: canary
+    seed: 44
+
+events:
+  - at: 8s
+    stream: telemetry
+    action: set_latency
+    latency: 40ms
+  - at: 12s
+    stream: telemetry
+    action: set_jitter
+    jitter: 8ms
+  - at: 18s
+    stream: telemetry
+    action: set_loss
+    loss_percent: 5
+  - at: 25s
+    stream: backend
+    action: set_loss
+    loss_percent: 2
+  - at: 35s
+    stream: canary
+    action: pause
+  - at: 42s
+    stream: backend
+    action: set_rate
+    rate: 7500
+  - at: 50s
+    stream: canary
+    action: resume
+  - at: 65s
+    stream: telemetry
+    action: set_loss
+    loss_percent: 0
+  - at: 70s
+    stream: telemetry
+    action: set_jitter
+    jitter: 0s
+  - at: 72s
+    stream: telemetry
+    action: set_latency
+    latency: 0s
+  - at: 90s
+    stream: telemetry
+    action: stop
+  - at: 90s
+    stream: backend
+    action: stop
+  - at: 90s
+    stream: canary
+    action: stop

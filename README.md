@@ -37,6 +37,29 @@ go run ./cmd/trafficcontrol run --verbose examples/scenarios/loss/toggle.yaml
 
 In the rate table, `LOSS %` is the current configured probability. The summary's drop percentage covers the entire run. Generation and sending averages include paused time and are not measures of per-packet timing accuracy.
 
+## Live dashboard
+
+Add `--tui` before the scenario path for a [Tokyo Night](https://github.com/folke/tokyonight.nvim) dashboard with live rates, animated stream-to-target paths, and the scenario timeline:
+
+```bash
+go run ./cmd/trafficcontrol run --tui examples/scenarios/loss/toggle.yaml
+```
+
+Start the UDP listener from Quick start first. Use up/down or j/k to select a stream, Enter for details, `?` for help, and `q` or Ctrl-C to stop and print a summary. Up/down scrolls details and help in small terminals; Escape returns to the dashboard. Finished runs stay visible until you exit. Stopping is immediate, so delayed payloads still queued at stop are not sent.
+
+The default topology connects the local engine to each stream and its configured target. Moving circles illustrate recent successful sending activity; they are not individual packet traces or delivery acknowledgments. A UDP path does not verify a receiver is listening. Paused streams can still animate while delayed packets drain; failed and stopped streams do not animate. Press `a` to disable motion, or `v` to switch to the stream table and rate chart. No remote agents are created.
+
+For the three-stream demo, start both listeners in separate terminals, then run:
+
+```bash
+go run ./cmd/trafficcontrol listen --protocol tcp --address 127.0.0.1:6000
+go run ./cmd/trafficcontrol run --tui examples/scenarios/dashboard.yaml
+```
+
+Keep the UDP listener running too. The demo finishes after 90 seconds. Wider terminals show the connected node layout; 80x24 and narrow splits use compact stream-to-target paths. Selection scrolls the visible streams. Enter still opens full stream details. The minimum size is 48x16.
+
+`--tui` requires terminal stdin and stdout and cannot be combined with `--verbose`. Omit it for redirected or plain console output. `NO_COLOR=1` disables colors; `TRAFFICCONTROL_ASCII=1` uses ASCII borders and charts. Rates count generated payloads and successful application sends, not measured receiver delivery. The timeline shows scheduled event times; an end time is shown only when every stream has a scheduled stop.
+
 ## TCP
 
 Start a TCP listener, then run the example in another terminal:
