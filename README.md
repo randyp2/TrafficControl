@@ -39,6 +39,10 @@ In the rate table, `LOSS %` is the current configured probability. The summary's
 
 ## Live dashboard
 
+[![Animated Ghostty preview of the live stream topology](docs/media/trafficcontrol-preview.gif)](docs/media/trafficcontrol-demo.mp4)
+
+[Watch the full 48-second demo](docs/media/trafficcontrol-demo.mp4) for a CLI run, the live TCP and UDP topology, and pause, resume, and rate editing.
+
 Add `--tui` before the scenario path for a [Tokyo Night](https://github.com/folke/tokyonight.nvim) dashboard with live rates, animated stream-to-target paths, and the scenario timeline:
 
 ```bash
