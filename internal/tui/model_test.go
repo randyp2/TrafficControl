@@ -143,7 +143,7 @@ func TestKeyboardNavigationAndShutdown(t *testing.T) {
 
 func TestDashboardFitsTerminalAndSanitizesContent(t *testing.T) {
 	for _, size := range [][2]int{{160, 46}, {118, 32}, {100, 30}, {80, 24}, {60, 20}, {48, 16}, {30, 8}} {
-		for _, mode := range []string{"dashboard", "metrics", "details", "help"} {
+		for _, mode := range []string{"dashboard", "metrics", "details", "help", "editor"} {
 			t.Run(fmt.Sprintf("%dx%d/%s", size[0], size[1], mode), func(t *testing.T) {
 				m := dashboardModel()
 				m.width, m.height = size[0], size[1]
@@ -151,6 +151,9 @@ func TestDashboardFitsTerminalAndSanitizesContent(t *testing.T) {
 				m.streams[0].config.Name = "\x1b[31m東京 e\u0301 🚀\nstream"
 				m.details, m.help = mode == "details", mode == "help"
 				m.metrics = mode == "metrics"
+				if mode == "editor" {
+					m.editor = &rateEditor{stream: m.streams[0].snapshot.Name, value: "10000"}
+				}
 				view := m.View()
 				if !view.AltScreen {
 					t.Fatal("dashboard did not request the alternate screen")

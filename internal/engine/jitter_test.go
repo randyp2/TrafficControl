@@ -157,7 +157,7 @@ func TestRunStreamReportsJitterChanges(t *testing.T) {
 		done <- RunStream(ctx, scenario.Stream{
 			Name: "telemetry", Protocol: scenario.ProtocolUDP,
 			Target: listener.LocalAddr().String(), Rate: 1, Payload: "jitter",
-		}, events, reporter, nil, nil)
+		}, events, reporter, nil, nil, nil)
 	}()
 	waitForUpdate(t, reporter.updates, UpdateStarted)
 	waitForUpdate(t, reporter.updates, UpdateLatencyChanged)

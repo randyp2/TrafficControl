@@ -47,6 +47,10 @@ go run ./cmd/trafficcontrol run --tui examples/scenarios/loss/toggle.yaml
 
 Start the UDP listener from Quick start first. Use up/down or j/k to select a stream, Enter for details, `?` for help, and `q` or Ctrl-C to stop and print a summary. Up/down scrolls details and help in small terminals; Escape returns to the dashboard. Finished runs stay visible until you exit. Stopping is immediate, so delayed payloads still queued at stop are not sent.
 
+Press `p` to pause/resume the selected stream, or `e` to edit its target rate. In the rate editor, type a whole-number payload rate, Enter applies, Escape cancels an unsubmitted edit, and Ctrl-U clears the field. Invalid input leaves traffic running. Changes show as pending until the engine confirms them, and stopped/failed streams cannot be edited. Pause stops generation; already delayed packets can still drain.
+
+Manual changes affect the current run and do not modify YAML. Scheduled events continue, so a later YAML event can replace a manual setting. Loss, latency, and jitter are still configured through scenario events.
+
 The default topology connects the local engine to each stream and its configured target. Moving circles illustrate recent successful sending activity; they are not individual packet traces or delivery acknowledgments. A UDP path does not verify a receiver is listening. Paused streams can still animate while delayed packets drain; failed and stopped streams do not animate. Press `a` to disable motion, or `v` to switch to the stream table and rate chart. No remote agents are created.
 
 For the three-stream demo, start both listeners in separate terminals, then run:

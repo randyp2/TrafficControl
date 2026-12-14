@@ -73,5 +73,5 @@ func runCommand(args []string) error {
 	debugLogger := log.New(debugOutput, "", 0)
 
 	consoleReporter := newConsoleReporter(os.Stdout)
-	return engine.Run(ctx, s, consoleReporter, debugLogger)
+	return engine.Run(ctx, s, consoleReporter, debugLogger, nil)
 }

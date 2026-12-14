@@ -39,6 +39,8 @@ type model struct {
 	events         []scenario.Event
 	activity       []engine.StreamUpdate
 	reporter       *reporter
+	controller     *engine.Controller
+	ctx            context.Context
 	finished       <-chan runResult
 	cancel         context.CancelFunc
 	width, height  int
@@ -50,6 +52,10 @@ type model struct {
 	details, help  bool
 	metrics        bool
 	motionOff      bool
+	editor         *rateEditor
+	pending        *scenario.Event
+	notice         string
+	noticeError    bool
 	err            error
 	styles         theme
 	ascii          bool
@@ -58,6 +64,7 @@ type model struct {
 func newModel(s scenario.Scenario, r *reporter, cancel context.CancelFunc, finished <-chan runResult, color, ascii bool) *model {
 	m := &model{
 		scenario: s, reporter: r, cancel: cancel, finished: finished,
+		ctx:     context.Background(),
 		indices: make(map[string]int), now: time.Now(), styles: newTheme(color), ascii: ascii,
 		events: append([]scenario.Event(nil), s.Events...),
 	}
@@ -110,6 +117,10 @@ func (m *model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	case runResult:
 		m.collect()
 		m.now, m.err, m.done = msg.at, msg.err, true
+		if m.pending != nil {
+			m.notice, m.noticeError = "Run finished before the change was confirmed.", true
+		}
+		m.editor, m.pending = nil, nil
 		for i := range m.streams {
 			s := &m.streams[i]
 			if s.snapshot.Status == "" {
@@ -123,7 +134,16 @@ func (m *model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		if m.stopping || msg.canceled {
 			return m, tea.Quit
 		}
+	case controlResultMsg:
+		m.controlFinished(msg)
+	case tea.PasteMsg:
+		if m.editor != nil && m.pending == nil {
+			m.appendRateText(msg.Content)
+		}
 	case tea.KeyPressMsg:
+		if m.editor != nil && msg.String() != "ctrl+c" && msg.String() != "ctrl+z" {
+			return m, m.editRate(msg)
+		}
 		switch msg.String() {
 		case "q", "ctrl+c":
 			if m.done {
@@ -133,6 +153,19 @@ func (m *model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			m.cancel()
 		case "ctrl+z":
 			return m, tea.Suspend
+		case "p":
+			if !m.help && !m.details && m.canControl() {
+				s := m.streams[m.selected].snapshot
+				action := scenario.ActionPause
+				if s.Status == engine.StreamStatusPaused {
+					action = scenario.ActionResume
+				}
+				return m, m.submitControl(scenario.Event{Stream: s.Name, Action: action})
+			}
+		case "e":
+			if !m.help && !m.details && m.canControl() {
+				m.openRateEditor()
+			}
 		case "v":
 			if !m.help && !m.details {
 				m.metrics = !m.metrics

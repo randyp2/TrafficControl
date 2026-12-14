@@ -10,6 +10,77 @@ import (
 
 const maxDuration = time.Duration(1<<63 - 1)
 
+// applyStreamEvent runs only in the stream goroutine. Scheduled and manual
+// actions share state changes and reporter updates here.
+func applyStreamEvent(sendPacer *boundedPacer, event scenario.Event, state *streamState, reporter Reporter, name string) (bool, error) {
+	previousState := state.status
+	previousRate := state.targetRate
+	previousLatency := state.latency
+	previousJitter := state.jitter
+	previousLoss := state.lossPercent
+
+	stop, err := handleEvent(sendPacer, event, state)
+	if err != nil {
+		return false, err
+	}
+
+	currentState := state.status
+	currentRate := state.targetRate
+	currentLatency := state.latency
+	currentJitter := state.jitter
+	currentLoss := state.lossPercent
+	eventTime := time.Now()
+
+	if stop {
+		state.status = streamStopped
+		state.updatedAt = eventTime
+
+		emitUpdate(reporter, UpdateStopped, state.snapshot(name, eventTime))
+
+		return true, nil
+	}
+
+	// Changed the current stream state
+	if previousState != currentState {
+		state.updatedAt = eventTime
+
+		switch state.status {
+		case streamRunning:
+			emitUpdate(reporter, UpdateResumed, state.snapshot(name, eventTime))
+		case streamPaused:
+			emitUpdate(reporter, UpdatePaused, state.snapshot(name, eventTime))
+		}
+	}
+
+	// Changed packet send rate
+	if previousRate != currentRate {
+		state.updatedAt = eventTime
+
+		emitUpdate(reporter, UpdateRateChanged, state.snapshot(name, eventTime))
+	}
+
+	// Changed latency
+	if previousLatency != currentLatency {
+		state.updatedAt = eventTime
+
+		emitUpdate(reporter, UpdateLatencyChanged, state.snapshot(name, eventTime))
+	}
+
+	// Changed jitter
+	if previousJitter != currentJitter {
+		state.updatedAt = eventTime
+		emitUpdate(reporter, UpdateJitterChanged, state.snapshot(name, eventTime))
+	}
+
+	// Changed loss percent
+	if previousLoss != currentLoss {
+		state.updatedAt = eventTime
+
+		emitUpdate(reporter, UpdateLossChanged, state.snapshot(name, eventTime))
+	}
+	return false, nil
+}
+
 // handleEvent adjusts ticker based on action type and return true if action
 // was to stop
 func handleEvent(

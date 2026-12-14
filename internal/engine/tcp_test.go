@@ -47,7 +47,7 @@ func TestRunTCPToReceiver(t *testing.T) {
 	}
 	reporter := &channelReporter{updates: make(chan StreamUpdate, 32)}
 	done := make(chan error, 1)
-	go func() { done <- Run(ctx, s, reporter, nil) }()
+	go func() { done <- Run(ctx, s, reporter, nil, nil) }()
 	select {
 	case err := <-done:
 		if err != nil {
@@ -136,9 +136,9 @@ func TestRunTCPCancellationInterruptsBlockedWrite(t *testing.T) {
 					done <- Run(ctx, scenario.Scenario{
 						Name: "blocked-stop", Streams: []scenario.Stream{stream},
 						Events: []scenario.Event{{At: 250 * time.Millisecond, Stream: stream.Name, Action: scenario.ActionStop}},
-					}, reporter, nil)
+					}, reporter, nil, nil)
 				} else {
-					done <- RunStream(ctx, stream, events, reporter, nil, nil)
+					done <- RunStream(ctx, stream, events, reporter, nil, nil, nil)
 				}
 			}()
 			peer, err := listener.AcceptTCP()
@@ -194,7 +194,7 @@ func TestRunTCPWithCanceledContext(t *testing.T) {
 	reporter := &channelReporter{updates: make(chan StreamUpdate, 2)}
 	if err := RunStream(ctx, scenario.Stream{
 		Name: "canceled", Protocol: scenario.ProtocolTCP, Target: "127.0.0.1:6000", Rate: 1,
-	}, nil, reporter, nil, nil); err != nil {
+	}, nil, reporter, nil, nil, nil); err != nil {
 		t.Fatal(err)
 	}
 	if update := <-reporter.updates; update.Kind != UpdateCanceled {

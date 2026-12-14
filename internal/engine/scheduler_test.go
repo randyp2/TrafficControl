@@ -129,7 +129,7 @@ func TestRunDeliversScheduledStop(t *testing.T) {
 
 	done := make(chan error, 1)
 	go func() {
-		done <- Run(ctx, s, nil, nil)
+		done <- Run(ctx, s, nil, nil, nil)
 	}()
 
 	select {

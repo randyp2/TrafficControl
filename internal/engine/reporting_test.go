@@ -87,6 +87,7 @@ func TestRunStreamReportsStarted(t *testing.T) {
 			reporter,
 			nil,
 			nil,
+			nil,
 		)
 	}()
 
@@ -192,7 +193,7 @@ func TestRunStreamReportsSnapshotCounters(t *testing.T) {
 
 	done := make(chan error, 1)
 	go func() {
-		done <- RunStream(ctx, stream, make(chan scenario.Event), reporter, nil, nil)
+		done <- RunStream(ctx, stream, make(chan scenario.Event), reporter, nil, nil, nil)
 	}()
 
 	select {
@@ -288,7 +289,7 @@ func TestRunStreamReportsEventTransitions(t *testing.T) {
 
 	done := make(chan error, 1)
 	go func() {
-		done <- RunStream(ctx, stream, events, reporter, nil, nil)
+		done <- RunStream(ctx, stream, events, reporter, nil, nil, nil)
 	}()
 
 	started := waitForUpdate(t, reporter.updates, UpdateStarted)
@@ -405,6 +406,7 @@ func TestRunStreamReportsCancellation(t *testing.T) {
 			reporter,
 			nil,
 			nil,
+			nil,
 		)
 	}()
 
@@ -463,7 +465,7 @@ func TestRunStreamReportsFailure(t *testing.T) {
 
 	done := make(chan error, 1)
 	go func() {
-		done <- RunStream(ctx, stream, events, reporter, nil, nil)
+		done <- RunStream(ctx, stream, events, reporter, nil, nil, nil)
 	}()
 
 	waitForUpdate(t, reporter.updates, UpdateStarted)

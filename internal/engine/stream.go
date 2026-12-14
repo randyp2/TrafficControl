@@ -25,6 +25,7 @@ type sender interface {
 
 // RunStream utilizes the sender to send out bytes to the respective socket
 // based on timed events
+// Runtime commands share this goroutine with scheduled events; nil disables them.
 func RunStream(
 	ctx context.Context,
 	stream scenario.Stream,
@@ -32,6 +33,7 @@ func RunStream(
 	reporter Reporter,
 	ready chan<- struct{},
 	starts <-chan time.Time,
+	commands <-chan Command,
 ) error {
 	sender, err := newSender(ctx, stream)
 
@@ -232,79 +234,27 @@ func RunStream(
 			// Emit snapshot update
 			emitUpdate(reporter, UpdateSnapshot, state.snapshot(stream.Name, capturedAt))
 
+		case command := <-commands:
+			if err := command.ctx.Err(); err != nil {
+				command.reply <- commandResult{err: err}
+				continue
+			}
+			if err := ctx.Err(); err != nil {
+				command.reply <- commandResult{err: err}
+				continue
+			}
+			_, err := applyStreamEvent(sendPacer, command.event, &state, reporter, stream.Name)
+			command.reply <- commandResult{snapshot: state.snapshot(stream.Name, time.Now()), err: err}
+
 		case event := <-events:
 			// Scheduled events
-
-			previousState := state.status
-			previousRate := state.targetRate
-			previousLatency := state.latency
-			previousJitter := state.jitter
-			previousLoss := state.lossPercent
-
-			stop, err := handleEvent(sendPacer, event, &state)
+			stop, err := applyStreamEvent(sendPacer, event, &state, reporter, stream.Name)
 			if err != nil {
-				eventErr := fmt.Errorf(
-					"handle event for stream %q: %w",
-					stream.Name,
-					err,
-				)
-
+				eventErr := fmt.Errorf("handle event for stream %q: %w", stream.Name, err)
 				return failStream(&state, reporter, stream.Name, eventErr)
 			}
-
-			currentState := state.status
-			currentRate := state.targetRate
-			currentLatency := state.latency
-			currentJitter := state.jitter
-			currentLoss := state.lossPercent
-			eventTime := time.Now()
-
 			if stop {
-				state.status = streamStopped
-				state.updatedAt = eventTime
-
-				emitUpdate(reporter, UpdateStopped, state.snapshot(stream.Name, eventTime))
-
 				return nil
-			}
-
-			// Changed the current stream state
-			if previousState != currentState {
-				state.updatedAt = eventTime
-
-				switch state.status {
-				case streamRunning:
-					emitUpdate(reporter, UpdateResumed, state.snapshot(stream.Name, eventTime))
-				case streamPaused:
-					emitUpdate(reporter, UpdatePaused, state.snapshot(stream.Name, eventTime))
-				}
-			}
-
-			// Changed packet send rate
-			if previousRate != currentRate {
-				state.updatedAt = eventTime
-
-				emitUpdate(reporter, UpdateRateChanged, state.snapshot(stream.Name, eventTime))
-			}
-
-			// Changed latency
-			if previousLatency != currentLatency {
-				state.updatedAt = eventTime
-
-				emitUpdate(reporter, UpdateLatencyChanged, state.snapshot(stream.Name, eventTime))
-			}
-
-			// Changed jitter
-			if previousJitter != currentJitter {
-				state.updatedAt = eventTime
-				emitUpdate(reporter, UpdateJitterChanged, state.snapshot(stream.Name, eventTime))
-			}
-
-			// Changed loss percent
-			if previousLoss != currentLoss {
-				state.updatedAt = eventTime
-
-				emitUpdate(reporter, UpdateLossChanged, state.snapshot(stream.Name, eventTime))
 			}
 		}
 	}

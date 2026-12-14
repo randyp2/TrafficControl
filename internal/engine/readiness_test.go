@@ -29,7 +29,7 @@ func TestRunStreamWaitsForSharedStart(t *testing.T) {
 		done <- RunStream(ctx, scenario.Stream{
 			Name: "waiting", Protocol: scenario.ProtocolUDP,
 			Target: listener.LocalAddr().String(), Rate: 1000, Payload: "ready",
-		}, events, reporter, ready, starts)
+		}, events, reporter, ready, starts, nil)
 	}()
 	select {
 	case <-ready:
@@ -94,7 +94,7 @@ func TestRunStreamCancelsWhileWaitingForStart(t *testing.T) {
 		done <- RunStream(ctx, scenario.Stream{
 			Name: "waiting", Protocol: scenario.ProtocolTCP,
 			Target: listener.Addr().String(), Rate: 1000, Payload: "ready",
-		}, nil, reporter, ready, starts)
+		}, nil, reporter, ready, starts, nil)
 	}()
 	select {
 	case <-ready:
@@ -150,7 +150,7 @@ func TestRunReadinessUsesOneStartForAllStreams(t *testing.T) {
 	defer cancel()
 	reporter := &channelReporter{updates: make(chan StreamUpdate, 16)}
 	done := make(chan error, 1)
-	go func() { done <- Run(ctx, s, reporter, nil) }()
+	go func() { done <- Run(ctx, s, reporter, nil, nil) }()
 	waitForReadinessResult(t, done)
 
 	started := make(map[string]time.Time)
@@ -196,7 +196,7 @@ func TestRunReadinessFailureCancelsOtherStreams(t *testing.T) {
 	defer cancel()
 	reporter := &channelReporter{updates: make(chan StreamUpdate, 8)}
 	done := make(chan error, 1)
-	go func() { done <- Run(ctx, s, reporter, nil) }()
+	go func() { done <- Run(ctx, s, reporter, nil, nil) }()
 	select {
 	case err := <-done:
 		if err == nil || !strings.Contains(err.Error(), "127.0.0.1:70000") {

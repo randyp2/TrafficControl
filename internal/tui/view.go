@@ -35,25 +35,34 @@ func (m *model) frame() string {
 	if m.metrics {
 		viewLabel = "topology"
 	}
-	footer := m.styles.muted.Render("up/down select   enter details   v " + viewLabel + "   a motion   ? help   q stop")
+	footer := m.styles.muted.Render("up/down select   p pause/resume   e rate   enter details   v " + viewLabel + "   a motion   ? help   q stop")
 	if m.done {
 		footer = m.styles.accent.Render("Run finished. up/down select   enter details   v " + viewLabel + "   q exit + summary")
 	}
 	if m.width < 100 && !m.done {
-		footer = m.styles.muted.Render("j/k select  enter details  v " + viewLabel + "  ? help  q stop")
+		footer = m.styles.muted.Render("j/k select  p pause  e rate  enter details  v " + viewLabel + "  ? help  q stop")
 	}
 	if m.width < 80 {
-		footer = m.styles.muted.Render("j/k  v view  ? help  q quit")
+		footer = m.styles.muted.Render("j/k  p pause  e rate  v view  ? help  q quit")
 	}
-	if m.help || m.details {
+	if m.help || m.details || m.editor != nil {
 		title := "Keyboard & metrics"
 		if m.details {
 			title = "Selected stream"
+		}
+		if m.editor != nil {
+			title = "Edit target rate"
 		}
 		lines := m.modalLines()
 		offset := min(m.scroll, max(0, len(lines)-max(1, m.height-8)))
 		body := strings.Join(lines[offset:], "\n")
 		footer = m.styles.muted.Render("up/down scroll   esc back   q stop + summary")
+		if m.editor != nil {
+			footer = m.styles.muted.Render("enter apply   esc cancel   ctrl-u clear")
+			if m.pending != nil {
+				footer = m.styles.warn.Render("Applying... Ctrl-C stops the run")
+			}
+		}
 		return m.canvas(strings.Join([]string{m.header(w), "", m.box(title, body, w, m.height-6), "", footer}, "\n"))
 	}
 	if m.width >= 118 && m.height >= 32 {
@@ -104,6 +113,15 @@ func (m *model) canvas(content string) string {
 		line := ""
 		if i < len(lines) {
 			line = lines[i]
+		}
+		if i == m.height-1 && m.notice != "" {
+			style := m.styles.good
+			if m.noticeError {
+				style = m.styles.warn
+			} else if m.pending != nil {
+				style = m.styles.accent
+			}
+			line = style.Render(m.notice)
 		}
 		out = append(out, " "+fit(line, max(0, m.width-2))+" ")
 	}
@@ -435,6 +453,8 @@ func (m *model) detailsBody() string {
 
 func (m *model) helpBody() string {
 	return `up/down or j/k   Select a stream
+p                Pause/resume selected stream
+e                Edit selected stream's target rate
 enter            Toggle stream details
 v                Switch topology / metrics view
 a                Toggle packet animation
@@ -456,7 +476,10 @@ An end time appears only when every stream has a scheduled stop.
 Completed runs remain visible until you press q.
 
 Omit --tui for plain console output.
-NO_COLOR=1 disables colors. TRAFFICCONTROL_ASCII=1 uses ASCII.`
+NO_COLOR=1 disables colors. TRAFFICCONTROL_ASCII=1 uses ASCII.
+Rate editor: type digits, Enter applies, Esc cancels, Ctrl-U clears.
+Changes take effect only after the engine confirms them.
+Controls change this run only. Later YAML events still apply.`
 }
 
 func (m *model) scrollModal(delta int) {
@@ -468,6 +491,9 @@ func (m *model) modalLines() []string {
 	body := m.helpBody()
 	if m.details {
 		body = m.detailsBody()
+	}
+	if m.editor != nil {
+		body = m.rateEditorBody()
 	}
 	return strings.Split(ansi.Wrap(body, max(1, m.width-6), ""), "\n")
 }

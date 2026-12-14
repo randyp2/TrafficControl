@@ -1,4 +1,4 @@
-// Package tui presents a live dashboard for traffic scenarios.
+// Package tui presents a live dashboard and runtime controls for traffic scenarios.
 package tui
 
 import (
@@ -30,9 +30,11 @@ func run(ctx context.Context, s scenario.Scenario, input io.Reader, output io.Wr
 	ctx, cancel := context.WithCancel(ctx)
 	defer cancel()
 	r := newReporter()
+	controller := engine.NewController()
 	finished := make(chan runResult, 1)
 	workerDone := make(chan struct{})
 	m := newModel(s, r, cancel, finished, os.Getenv("NO_COLOR") == "", asciiTerminal())
+	m.controller, m.ctx = controller, ctx
 	opts := []tea.ProgramOption{tea.WithInput(input), tea.WithOutput(output)}
 	if os.Getenv("NO_COLOR") != "" {
 		opts = append(opts, tea.WithColorProfile(colorprofile.ASCII))
@@ -42,7 +44,7 @@ func run(ctx context.Context, s scenario.Scenario, input io.Reader, output io.Wr
 	var engineErr error
 	go func() {
 		defer close(workerDone)
-		engineErr = engine.Run(ctx, s, r, nil)
+		engineErr = engine.Run(ctx, s, r, nil, controller)
 		finished <- runResult{err: engineErr, at: time.Now(), canceled: ctx.Err() != nil}
 	}()
 	_, uiErr := program.Run()
